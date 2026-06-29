@@ -1,0 +1,13 @@
+\chapter{Conclusion}
+\label{cha:conclusion}
+\section{Conclusion}
+TU Stock Exchange successfully delivers a complete fantasy trading platform with real market data, covering all planned features: live trading, portfolio tracking, leaderboard rankings, rule-based auto-trading, and a bankruptcy recovery system.
+
+The project provided practical experience with modern full-stack development. On the backend, working with FastAPI's dependency injection system and async SQLAlchemy required a clear understanding of asynchronous Python, especially when migrating synchronous routes to \texttt{async/await} after the Redis client was made async. On the frontend, Vue~3's Composition API and Pinia simplified state management across protected routes.
+
+The use of Docker Compose and Google Cloud Run made the deployment pipeline repeatable and environment-independent. The automated CI/CD workflow via GitHub Actions reduced manual deployment effort and enabled the team to iterate quickly.
+
+One limitation is the absence of a frontend test suite; all automated testing covers only the backend. A future improvement would be adding end-to-end tests (e.g., with Playwright or Cypress) to cover user flows through the browser. Additionally, the auto-trade executor currently runs synchronously inside an in-process APScheduler job; for higher load, moving it to a dedicated task queue such as Celery would improve scalability and reliability.
+
+Overall, the project demonstrates the complete development lifecycle — from initial API design and database modeling through feature implementation, testing, documentation, and cloud deployment — within a collaborative team setting.
+

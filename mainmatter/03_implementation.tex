@@ -1,0 +1,64 @@
+\chapter{Implementation}
+\label{cha:implementation}
+
+\subsection{Overview}
+
+TU Stock Exchange is a full-stack fantasy trading platform developed as part of the Programmierpraktikum 2026 at TU Berlin. Users receive a starting balance of \$10{,}000 and can buy and sell real stock tickers at live market prices, track their portfolio performance, compete on a leaderboard, and configure automatic trading rules. The application is deployed on Google Cloud Platform and accessible via a web browser.
+
+\subsection{Architecture}
+
+The system follows a three-tier architecture consisting of a Vue~3 single-page application on the frontend, a FastAPI REST API on the backend, and a PostgreSQL~15 database. Redis is used as a price cache layer between the backend and the external market data provider.
+
+\begin{itemize}
+    \item \textbf{Frontend:} Vue~3 (Composition API), Vite, Pinia (state management), Vue Router, Vuetify, Tailwind CSS, Chart.js
+    \item \textbf{Backend:} Python~3.11, FastAPI, SQLAlchemy~2.0 (async), Alembic (migrations), Pydantic~v2
+    \item \textbf{Database:} PostgreSQL~15
+    \item \textbf{Cache:} Redis~7
+    \item \textbf{Scheduling:} APScheduler (in-process background jobs)
+    \item \textbf{Authentication:} JWT bearer tokens (python-jose), bcrypt password hashing (passlib)
+    \item \textbf{Market data:} Finnhub quote API
+    \item \textbf{Infrastructure:} Docker Compose (local), Google Cloud Run (production), GitHub Actions (CI/CD)
+\end{itemize}
+
+\subsection{Backend}
+
+The backend is structured as a FastAPI application with separate router modules for each feature domain: authentication, users, trading, portfolio, leaderboard, auto-trades, and stocks. All protected routes use a shared \texttt{get\_current\_user} dependency that validates the JWT bearer token and loads the authenticated user from the database.
+
+\subsubsection{Authentication}
+
+Users register with an email and password. Passwords are hashed with bcrypt before storage. On login, the server issues a signed JWT access token which the client includes in the \texttt{Authorization: Bearer} header on all subsequent requests.
+
+\subsubsection{Trading}
+
+The \texttt{POST /api/trades/buy} and \texttt{POST /api/trades/sell} endpoints accept a ticker and quantity. The live price is fetched from Redis cache (TTL of one hour) or from the Finnhub API if not cached. A buy order deducts the total cost from the user's balance and creates or updates a row in the \texttt{holdings} table using a weighted average buy price formula. A sell order increases the balance and reduces the holding quantity; the row is deleted when quantity reaches zero. After every trade, the system checks whether the user's net worth (cash plus current holdings value) has fallen below the bankruptcy threshold.
+
+\subsubsection{Portfolio and Net Worth}
+
+\texttt{GET /api/portfolio} returns all current holdings enriched with the live price, current value, cost basis, and profit/loss per position. \texttt{GET /api/portfolio/networth} returns the sum of the cash balance and the current market value of all holdings.
+
+\subsubsection{Leaderboard}
+
+\texttt{GET /api/leaderboard} ranks the top users by current portfolio value. A daily background job (APScheduler, runs at 00:00 UTC) records a net-worth snapshot for every active user into the \texttt{net\_worth\_history} table, which powers the historical leaderboard chart.
+
+\subsubsection{Auto-Trading}
+
+Users can create standing buy or sell rules via \texttt{POST /api/auto-trades}, specifying a ticker, trade type, target price, and quantity. An hourly background job checks all active rules against the current price and executes any that have reached their target. Executed and deactivated rules are soft-deleted (\texttt{is\_active = False}) rather than removed from the database.
+
+\subsubsection{Bankruptcy and Recovery}
+
+If a user's net worth drops below \$100, the system liquidates all holdings, cancels active auto-trade rules, and locks the account. The user can call \texttt{POST /api/users/me/recover} to reset to a \$1{,}000 starting balance and continue trading.
+
+\subsection{Frontend}
+
+The Vue~3 SPA communicates with the backend through an Axios instance that automatically attaches the stored JWT token to every request. Pinia is used for global auth state. The main pages are: Login, Register, Market (live prices and buy/sell forms), Portfolio (holdings and P\&L), Dashboard (net worth chart), Leaderboard, Auto-Trades, and a Bankruptcy recovery page.
+
+\subsection{Infrastructure and Deployment}
+
+The entire stack runs locally via Docker Compose (PostgreSQL, Redis, backend, frontend). Database migrations run automatically at container startup via Alembic. Pushes to the \texttt{main} branch trigger a GitHub Actions workflow that builds both Docker images and deploys them to Google Cloud Run in the \texttt{europe-north1} region, with Cloud SQL for PostgreSQL and a private Redis instance.
+
+\subsection{Testing}
+
+Backend tests are written with \texttt{pytest} and FastAPI's \texttt{TestClient} against an isolated SQLite database, so no external services are required. Authentication dependencies are replaced with \texttt{app.dependency\_overrides} to inject a fake user object, and external price calls are intercepted with \texttt{unittest.mock.patch}. Test suites cover trading flows, portfolio calculation, net worth, auto-trade creation and deletion, leaderboard, bankruptcy detection and recovery, stock price service, and JWT security.
+
+
+
