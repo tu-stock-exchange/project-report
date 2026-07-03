@@ -1,3 +1,8 @@
 \cleardoublepage
 \chapter{Introduction}
 \label{cha:introduction}
+TU Stock Exchange is a full-stack fantasy stock trading platform developed as part of Programmierpraktikum 2026 at TU. The goal of the project was to design and implement a realistic, web-based simulation of a stock market, where users can register, trade real stocks at live market prices, manage their portfolio, and compete against others on a leaderboard and bankrupsy logic.
+
+The platform is built around a FastAPI (Python) backend and a Vue.js frontend, connected to a PostgreSQL database and a Redis cache. Live stock prices are sourced from the Finnhub API and cached to reduce external API load. The application is fully containerized using Docker Compose, making deployment reproducible across environments.
+
+Beyond basic trading, the system implements several advanced features: automated trading rules that execute on a schedule, a bankruptcy mechanism that detects when a user's net worth falls critically low and liquidates their holdings, daily net worth snapshots that power historical leaderboard rankings, and JWT-based stateless authentication that secures all user actions.
